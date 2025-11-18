@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Historial de Tickets</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- NUEVOS SCRIPTS: Carga las librerías de Firebase y tu config -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    <script src="db_config.js"></script>
+    <!-- FIN NUEVOS SCRIPTS -->
+    
+    <style>
+        :root {
+            --primary: #022c4f;
+            --secondary: #1f2937;
+            --text-color: #374151;
+            --muted-color: #9ca3af;
+            --bg-color: #f5f7fa;
+            --surface-color: #ffffff;
+            --border-color: #e5e7eb;
+            --danger: #ef4444;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --info: #3b82f6;
+            --shadow: 0 10px 20px rgba(0, 0, 0, .07);
+            --shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+            --radius: 16px;
+            --transition: 0.3s ease;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Poppins', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            min-height: 100vh;
+        }
+
+        .sidebar {
+            width: 260px;
+            background: var(--surface-color);
+            border-right: 1px solid var(--border-color);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            position: sticky;
+            top: 0;
+            height: 100vh;
+        }
+
+        .sidebar .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-weight: 600;
+            font-size: 20px;
+            margin-bottom: 50px;
+            color: var(--secondary);
+            text-decoration: none;
+        }
+
+        .sidebar .brand img {
+            width: 130px;
+            height: 80px;
+            border-radius: 0px;
+        }
+
+        .nav-menu {
+            list-style: none;
+            width: 100%;
+            flex-grow: 1;
+        }
+
+        .nav-link {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            padding: 14px;
+            border-radius: 10px;
+            color: var(--muted-color);
+            text-decoration: none;
+            font-weight: 500;
+            margin-bottom: 8px;
+            transition: all var(--transition);
+        }
+
+        .nav-link:hover {
+            background: #f3f4f6;
+            color: var(--primary);
+        }
+
+        .nav-link.active {
+            background-color: var(--primary);
+            color: white;
+            box-shadow: 0 4px 10px rgba(2, 44, 79, 0.3);
+        }
+
+        .nav-link.active i {
+            color: white;
+        }
+
+        .nav-link i {
+            font-size: 18px;
+            width: 20px;
+            text-align: center;
+            transition: color var(--transition);
+        }
+
+        .main-wrapper {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .main-header {
+            background: var(--surface-color);
+            padding: 20px 40px;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        .header-greeting h1 {
+            font-size: 1.5rem;
+            font-weight: 600;
+            color: var(--secondary);
+        }
+
+        .header-user .logout-btn {
+            background: none;
+            border: none;
+            font-size: 20px;
+            color: var(--muted-color);
+            cursor: pointer;
+            transition: color var(--transition);
+        }
+
+        .logout-btn:hover {
+            color: var(--danger);
+        }
+
+        .main-content {
+            padding: 40px;
+            flex-grow: 1;
+        }
+
+        .content-section {
+            background: var(--surface-color);
+            border-radius: var(--radius);
+            padding: 30px;
+            box-shadow: var(--shadow-sm);
+            border: 1px solid var(--border-color);
+        }
+
+        .section-header {
+            margin-bottom: 25px;
+        }
+
+        .section-header h2 {
+            font-size: 1.5rem;
+            font-weight: 600;
+        }
+
+        .ticket-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .ticket-table th,
+        .ticket-table td {
+            padding: 12px 15px;
+            text-align: left;
+            border-bottom: 1px solid var(--border-color);
+            font-size: 0.9rem;
+        }
+
+        .ticket-table th {
+            background-color: var(--bg-color);
+            color: var(--secondary);
+            font-weight: 600;
+            text-transform: uppercase;
+            font-size: 0.8rem;
+        }
+
+        .ticket-table tbody tr:hover {
+            background-color: #f8f9fb;
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-weight: 600;
+            font-size: 0.8rem;
+            text-transform: uppercase;
+        }
+
+        .status-badge.abierto {
+            background-color: rgba(59, 130, 246, 0.1);
+            color: var(--info);
+        }
+
+        .status-badge.asignado {
+            background-color: rgba(245, 158, 11, 0.1);
+            color: var(--warning);
+        }
+
+        .status-badge.cerrado {
+            background-color: rgba(16, 185, 129, 0.1);
+            color: var(--success);
+        }
+
+        .priority-badge {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            font-weight: 500;
+        }
+
+        .priority-badge.alta, .priority-badge.urgente {
+            background-color: var(--danger);
+            color: white;
+        }
+
+        .priority-badge.media {
+            background-color: var(--warning);
+            color: white;
+        }
+
+        .priority-badge.baja {
+            background-color: var(--info);
+            color: white;
+        }
+
+        .no-tickets {
+            text-align: center;
+            padding: 50px;
+            font-size: 1.1rem;
+            color: var(--muted-color);
+        }
+
+        /* MEDIA QUERIES */
+        @media (max-width: 900px) {
+            .sidebar { display: none; }
+            .main-content { padding: 20px; }
+            .main-header { padding: 15px 20px; }
+            .ticket-table { display: block; overflow-x: auto; white-space: nowrap; }
+            .ticket-table thead, .ticket-table tbody, .ticket-table th, .ticket-table td, .ticket-table tr { display: block; }
+            .ticket-table thead { display: none; }
+            .ticket-table tbody tr { margin-bottom: 15px; border: 1px solid var(--border-color); border-radius: var(--radius); }
+            .ticket-table td { 
+                display: flex; 
+                justify-content: space-between; 
+                align-items: center;
+                border-bottom: none;
+                padding: 10px 15px;
+            }
+            .ticket-table td::before { 
+                content: attr(data-label); 
+                font-weight: 600; 
+                color: var(--secondary); 
+                margin-right: 10px; 
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <aside class="sidebar">
+        <a href="central_dashboard.html" class="brand">
+            <img src="logo.png" alt="Logo Imade IT">
+        </a>
+        <nav class="nav-menu">
+            <a href="central_dashboard.html" class="nav-link"><i class="fas fa-home"></i> Panel Principal</a>
+            <a href="index2.html" class="nav-link"><i class="fas fa-plus-circle"></i> Crear Ticket</a>
+            <a href="ticket_history.html" class="nav-link active"><i class="fas fa-history"></i> Historial</a>
+        </nav>
+    </aside>
+
+    <div class="main-wrapper">
+        <header class="main-header">
+            <div class="header-greeting">
+                <h1>Historial de Tickets</h1>
+            </div>
+            <div class="header-user">
+                <button onclick="logout()" class="logout-btn" title="Cerrar Sesión"><i
+                        class="fas fa-sign-out-alt"></i></button>
+            </div>
+        </header>
+
+        <main class="main-content">
+            <section class="content-section">
+                <div class="section-header">
+                    <h2>Tickets Abiertos y Cerrados (Base de Datos en Nube)</h2>
+                </div>
+                <div id="ticketListContainer">
+                    <p id="noTicketsMessage" class="no-tickets" style="display:none;">
+                        <i class="fas fa-spinner fa-spin"></i> Cargando tickets...
+                    </p>
+                    <table class="ticket-table" id="ticketTable" style="display:none;">
+                        <thead>
+                            <tr>
+                                <th>Token</th>
+                                <th>Tipo</th>
+                                <th>Tienda</th>
+                                <th>Programa/Dispositivo</th>
+                                <th>Prioridad</th>
+                                <th>Fecha de Creación</th>
+                                <th>Estado</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <!-- Los tickets se insertarán aquí por JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        function logout() {
+            // Cierra la sesión activa de Firebase
+            if (typeof window.auth !== 'undefined') {
+                window.auth.signOut().then(() => {
+                    localStorage.removeItem('isLoggedIn');
+                    localStorage.removeItem('currentUserName');
+                    window.location.href = 'login.html';
+                }).catch(error => {
+                    console.error("Error al cerrar sesión:", error);
+                    alert("Error al cerrar sesión. Intente de nuevo.");
+                });
+            } else {
+                localStorage.removeItem('isLoggedIn');
+                localStorage.removeItem('currentUserName');
+                window.location.href = 'login.html';
+            }
+        }
+
+        window.onload = function () {
+            const tableBody = document.querySelector('#ticketTable tbody');
+            const table = document.getElementById('ticketTable');
+            const noTicketsMessage = document.getElementById('noTicketsMessage');
+
+            // Asegurar que Firebase Realtime Database esté disponible
+            if (typeof window.ticketsRef === 'undefined') {
+                noTicketsMessage.innerHTML = '<strong>Error de conexión.</strong> Verifica que `db_config.js` y Firebase estén bien configurados.';
+                noTicketsMessage.style.display = 'block';
+                return;
+            }
+            
+            noTicketsMessage.style.display = 'block'; // Mostrar cargando
+
+            // ⭐️ CAMBIO CRÍTICO: Lectura de datos en tiempo real desde Firebase
+            window.ticketsRef.on('value', (snapshot) => {
+                const ticketsData = snapshot.val();
+                const tickets = [];
+
+                if (ticketsData) {
+                    // Convierte el objeto de Firebase en un array
+                    for (let key in ticketsData) {
+                        // Guardamos la key de Firebase por si necesitamos actualizarlo
+                        tickets.push({...ticketsData[key], firebaseKey: key}); 
+                    }
+                }
+                
+                // Limpiar la tabla antes de rellenar
+                tableBody.innerHTML = ''; 
+
+                if (tickets.length === 0) {
+                    noTicketsMessage.innerHTML = '<i class="fas fa-ticket-alt"></i> No hay tickets registrados. ¡Crea uno nuevo!';
+                    table.style.display = 'none';
+                    return;
+                }
+
+                table.style.display = 'table';
+                noTicketsMessage.style.display = 'none';
+
+                // Ordenar por ID (que contiene la fecha/hora) de forma descendente (más reciente primero)
+                tickets.sort((a, b) => b.id - a.id);
+
+                tickets.forEach(ticket => {
+                    const row = tableBody.insertRow();
+                    
+                    // Columna Token
+                    row.insertCell().textContent = ticket.id;
+                    
+                    // Columna Tipo
+                    row.insertCell().textContent = ticket.type;
+
+                    // Columna Tienda
+                    row.insertCell().textContent = ticket.tienda;
+
+                    // Columna Programa/Dispositivo
+                    const programDeviceCell = row.insertCell();
+                    programDeviceCell.textContent = ticket.type === 'Software' ? ticket.program : ticket.device;
+                    
+                    // Columna Prioridad
+                    const priorityCell = row.insertCell();
+                    const priorityText = ticket.priority || 'Baja';
+                    priorityCell.innerHTML = `<span class="priority-badge ${priorityText.toLowerCase()}">${priorityText}</span>`;
+
+                    // Columna Fecha
+                    row.insertCell().textContent = ticket.date.split(',')[0].trim(); 
+
+                    // Columna Estado
+                    const statusCell = row.insertCell();
+                    const status = ticket.status.toLowerCase().replace(/\s/g, '');
+                    statusCell.innerHTML = `<span class="status-badge ${status}">${ticket.status}</span>`;
+
+                    // Añadir data-label para la vista móvil
+                    row.cells[0].setAttribute('data-label', 'Token:');
+                    row.cells[1].setAttribute('data-label', 'Tipo:');
+                    row.cells[2].setAttribute('data-label', 'Tienda:');
+                    row.cells[3].setAttribute('data-label', 'Programa/Dispositivo:');
+                    row.cells[4].setAttribute('data-label', 'Prioridad:');
+                    row.cells[5].setAttribute('data-label', 'Fecha:');
+                    row.cells[6].setAttribute('data-label', 'Estado:');
+                });
+
+            }, (error) => {
+                console.error("Error al cargar tickets de Firebase:", error);
+                noTicketsMessage.innerHTML = `<strong>Error de base de datos:</strong> ${error.message}`;
+                noTicketsMessage.style.display = 'block';
+                table.style.display = 'none';
+            });
+        };
+    </script>
+</body>
+
+</html>
